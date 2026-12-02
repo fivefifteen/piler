@@ -360,6 +360,57 @@ class CompileFunctionsTest extends TestCase {
     $this->assertSame($expected_result, $actual_result);
   }
 
+  public function testInputEntryValidation4() {
+    $cmd = new Compile();
+
+    $input_entry = 'tests/data/files/**/*.js';
+
+    $args = array(
+      'quiet' => true
+    );
+
+    $actual_result = $cmd->validate_input_entry($input_entry, $args);
+
+    $expected_result = array(
+      'tests/data/files/join/ends-with-brace.js',
+      'tests/data/files/join/starts-with-function.js',
+      'tests/data/files/join/starts-with-paren.js',
+      'tests/data/files/only-scripts/only-scripts.js',
+      'tests/data/files/only-scripts/scripts.js',
+      'tests/data/files/test.js'
+    );
+
+    $this->assertSame($expected_result, $actual_result);
+  }
+
+  public function testFileGroupValidationExclude() {
+    $cmd = new Compile();
+
+    $file_groups = array(
+      'tests/playground/bundle.js' => array(
+        '**/*.js',
+        '!join/**/*.js',
+        '!only-scripts/scripts.js'
+      )
+    );
+
+    $args = array(
+      'quiet'             => true,
+      'working_directory' => 'tests/data/files'
+    );
+
+    $actual_result = $cmd->validate_file_groups($file_groups, $args);
+
+    $expected_result = array(
+      'tests/playground/bundle.js' => array(
+        'tests/data/files/only-scripts/only-scripts.js',
+        'tests/data/files/test.js'
+      )
+    );
+
+    $this->assertSame($expected_result, $actual_result);
+  }
+
   public function testFileGroupParsing1() {
     $cmd = new Compile();
 

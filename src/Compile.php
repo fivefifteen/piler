@@ -673,7 +673,23 @@ class Compile extends \Ahc\Cli\Input\Command {
         continue;
       }
 
-      foreach((array) $group_input as $group_input_file) {
+      $group_input = (array) $group_input;
+      $exclude_files = array();
+
+      foreach($group_input as $group_input_idx => $group_input_file) {
+        if (!str_starts_with($group_input_file, '!')) continue;
+
+        $exclude_pattern = substr($group_input_file, 1);
+
+        if ($working_directory && !str_starts_with($exclude_pattern, $working_directory)) $exclude_pattern = Format::build_path($working_directory, $exclude_pattern);
+
+        $exclude_files = array_merge($exclude_files, File::glob($exclude_pattern));
+        unset($group_input[$group_input_idx]);
+      }
+
+      $this->log(compact('group_output', 'exclude_files'));
+
+      foreach($group_input as $group_input_file) {
         if ($working_directory && !str_starts_with($group_input_file, $working_directory)) {
           $group_input_file = Format::build_path($working_directory, $group_input_file);
         }
@@ -691,6 +707,12 @@ class Compile extends \Ahc\Cli\Input\Command {
               if (!$quiet && $verbosity) {
                 $writer->colors("<warn>Warning</end> <subject>{$potential_file}</end> <message>cannot be written to</end> <subject>{$group_output}</end>", true);
               }
+
+              continue;
+            }
+
+            if (in_array($potential_file, $exclude_files)) {
+              if (!$quiet && $verbosity) $writer->colors("<info>Skipped</end> <subject>{$potential_file}</end> <message>from</end> <subject>{$group_output}</end>", true);
 
               continue;
             }
@@ -789,7 +811,7 @@ class Compile extends \Ahc\Cli\Input\Command {
           $glob_str = "{$import_path}/{$glob_str}";
         }
 
-        if ($potential_files = glob($glob_str, GLOB_BRACE)) {
+        if ($potential_files = File::glob($glob_str)) {
           break;
         }
       }

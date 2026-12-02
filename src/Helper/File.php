@@ -34,6 +34,60 @@ class File {
     }
   }
 
+  static function get_directories(string $dir) {
+    $root = $dir === '' ? '.' : $dir;
+
+    if (!is_dir($root)) return array();
+
+    $dirs = array($dir);
+    $iterator = new \RecursiveIteratorIterator(
+      new \RecursiveCallbackFilterIterator(
+        new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
+        function ($file) {
+          return $file->isDir() && !str_starts_with($file->getFilename(), '.');
+        }
+      ),
+      \RecursiveIteratorIterator::SELF_FIRST
+    );
+
+    foreach($iterator as $file) {
+      $path = $file->getPathname();
+
+      if ($dir === '') $path = substr($path, 2);
+
+      $dirs[] = $path;
+    }
+
+    return $dirs;
+  }
+
+  static function glob(string $pattern) {
+    $segments = explode('/', $pattern);
+    $index = array_search('**', $segments, true);
+
+    if ($index === false) return glob($pattern, GLOB_BRACE) ?: array();
+
+    $base = implode('/', array_slice($segments, 0, $index));
+    $rest = implode('/', array_slice($segments, $index + 1)) ?: '*';
+    $files = array();
+
+    if ($base === '' && $index > 0) $base = '/';
+
+    $base_dirs = $base === '' ? array('') : (glob($base, GLOB_BRACE | GLOB_ONLYDIR) ?: array());
+
+    foreach($base_dirs as $base_dir) {
+      foreach(self::get_directories($base_dir) as $dir) {
+        $dir_pattern = preg_replace('/(\*|\?|\[)/', '[$1]', rtrim($dir, '/'));
+        $files = array_merge($files, self::glob($dir === '' ? $rest : "{$dir_pattern}/{$rest}"));
+      }
+    }
+
+    $files = array_values(array_unique($files));
+    sort($files, SORT_STRING);
+
+    return $files;
+  }
+
   static function get_json($path) {
     $contents = @file_get_contents($path);
 

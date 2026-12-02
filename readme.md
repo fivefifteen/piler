@@ -23,6 +23,7 @@
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
+    - [File patterns](#file-patterns)
 - [Configuration](#configuration)
     - [Configuration via Composer](#configuration-via-composer)
     - [Hot-Reloading](#hot-reloading)
@@ -122,6 +123,30 @@ piler scripts/src/*.js scripts/vendor/*.js -o build/compiled-scripts.min.js
 # Concat and minify all .js files in the `scripts/src` and `scripts/vendor` directories into two minified .js files in the build directory
 piler scripts/src/*.js scripts/vendor/*.js -o build/compiled-scripts.min.js -o build/vendor-scripts.min.js
 ```
+
+
+### File patterns
+
+Input paths can be literal files, directories, or glob patterns. `*` matches within a single directory, `?` matches a single character, and `{a,b}` matches either alternative. A `**` segment matches any number of directories, including the directory it is written in:
+
+```sh
+# Quote patterns so the shell passes them through to Piler
+piler 'scripts/**/*.js' --output build
+piler 'styles/**/*.{scss,css}' --output build/compiled-{name}.min.css
+```
+
+The same patterns work in a config file. Prefix an entry with `!` to leave those files out of that output. An exclusion only applies to the output it is listed under, and it can be a single file or another glob:
+
+```json
+"js/scripts.min.js": [
+  "js/src/**/*.js",
+  "!js/src/legacy.js",
+  "!js/src/**/*.min.js",
+  "!js/src/vendor/**/*.js"
+]
+```
+
+`**` does not descend into directories whose names start with `.`.
 
 
 ## Configuration

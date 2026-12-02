@@ -30,6 +30,15 @@ class CompileTest extends TestCase {
     return false;
   }
 
+  static function writeFile(string $dest_dir, string $relative, string $contents) {
+    $to_path = Format::build_path($dest_dir, $relative);
+
+    File::create_directory(dirname($to_path));
+    file_put_contents($to_path, $contents);
+
+    return $to_path;
+  }
+
   public function testBasicCompile1() {
     $path = Format::build_path(self::$playground, 'testBasicCompile1');
     $cmd = new Compile();
@@ -256,6 +265,78 @@ class CompileTest extends TestCase {
         }
       }
     }
+  }
+
+  public function testRecursiveGlob() {
+    $path = Format::build_path(self::$playground, 'testRecursiveGlob');
+    $cmd = new Compile();
+
+    self::writeFile($path, 'src/app.js', 'var app = true');
+    self::writeFile($path, 'src/nested/util.js', 'var util = true');
+    self::writeFile($path, 'src/nested/deep/more.js', 'var more = true');
+    self::writeFile($path, 'src/.hidden/secret.js', 'var secret = true');
+
+    $cmd->run(array(
+      'input'             => array(
+        'src/**/*.js'
+      ),
+      'output'            => array(
+        'bundle.js'
+      ),
+      'minify'            => false,
+      'quiet'             => true,
+      'working_directory' => $path,
+      'yes_to_overwrite'  => true
+    ));
+
+    $bundle = Format::build_path($path, 'bundle.js');
+    $this->assertTrue(is_file($bundle));
+
+    $contents = file_get_contents($bundle);
+    $this->assertIsString($contents);
+    $this->assertStringContainsString('var app = true', $contents);
+    $this->assertStringContainsString('var util = true', $contents);
+    $this->assertStringContainsString('var more = true', $contents);
+    $this->assertStringNotContainsString('var secret = true', $contents);
+  }
+
+  public function testExcludes() {
+    $path = Format::build_path(self::$playground, 'testExcludes');
+    $cmd = new Compile();
+
+    self::writeFile($path, 'src/app.js', 'var app = true');
+    self::writeFile($path, 'src/nested/util.js', 'var util = true');
+    self::writeFile($path, 'src/nested/skip.js', 'var skip = true');
+    self::writeFile($path, 'src/vendor/lib.js', 'var vendor = true');
+    self::writeFile($path, 'compile.json', json_encode(array(
+      'piler' => array(
+        'compile' => array(
+          'bundle.js' => array(
+            'src/**/*.js',
+            '!src/nested/skip.js',
+            '!src/vendor/**/*.js'
+          )
+        )
+      )
+    )));
+
+    $cmd->run(array(
+      'config_path'       => 'compile.json',
+      'minify'            => false,
+      'quiet'             => true,
+      'working_directory' => $path,
+      'yes_to_overwrite'  => true
+    ));
+
+    $bundle = Format::build_path($path, 'bundle.js');
+    $this->assertTrue(is_file($bundle));
+
+    $contents = file_get_contents($bundle);
+    $this->assertIsString($contents);
+    $this->assertStringContainsString('var app = true', $contents);
+    $this->assertStringContainsString('var util = true', $contents);
+    $this->assertStringNotContainsString('var skip = true', $contents);
+    $this->assertStringNotContainsString('var vendor = true', $contents);
   }
 }
 ?>
